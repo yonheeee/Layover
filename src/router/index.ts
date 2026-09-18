@@ -78,6 +78,10 @@ const router = createRouter({
       path: "/kakao-profile",
       component: () => import("@/views/auth/KakaoProfileView.vue"),
     },
+    {
+      path: "/:pathMatch(.*)*",
+      component: () => import("@/views/NotFoundView.vue"),
+    },
   ],
 });
 
