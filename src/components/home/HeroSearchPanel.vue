@@ -533,6 +533,7 @@ function handleRecommendCourse() {
   grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
   gap: 20px;
   align-items: start;
+  align-content: start;
   flex: 1;
 }
 
