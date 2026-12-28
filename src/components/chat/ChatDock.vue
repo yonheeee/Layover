@@ -53,6 +53,9 @@ const messageInputRef = ref<HTMLInputElement | null>(null);
 const messageListRef = ref<HTMLDivElement | null>(null);
 const eventSource = ref<EventSource | null>(null);
 let eventReconnectTimer: number | null = null;
+// 연결이 끊긴 적이 있으면 다시 붙었을 때 그사이 온 메시지를 불러와야 한다.
+let needsMessageSync = false;
+let isDisposed = false;
 
 const reportTarget = ref<UserTarget | null>(null);
 const reportContent = ref("");
@@ -340,12 +343,19 @@ function connectEvents() {
   clearEventReconnectTimer();
   const baseUrl = import.meta.env.VITE_API_BASE_URL ?? "";
   const source = new EventSource(`${baseUrl}/api/chats/events?token=${encodeURIComponent(token)}`);
+  source.addEventListener("connected", () => {
+    if (!needsMessageSync) return;
+    needsMessageSync = false;
+    void syncMissedMessages();
+  });
   source.addEventListener("message", (event) => {
     void handleChatEvent(event);
   });
   source.onerror = () => {
     source.close();
+    if (eventSource.value !== source) return;
     eventSource.value = null;
+    needsMessageSync = true;
     scheduleEventReconnect();
   };
   eventSource.value = source;
@@ -353,10 +363,37 @@ function connectEvents() {
 
 function scheduleEventReconnect() {
   if (!isLoggedIn.value || eventReconnectTimer !== null) return;
-  eventReconnectTimer = window.setTimeout(() => {
+  eventReconnectTimer = window.setTimeout(async () => {
     eventReconnectTimer = null;
-    connectEvents();
+    // EventSource는 만료된 토큰을 재발급하지 못한다. 일반 API를 먼저 호출해
+    // 필요하면 http 인터셉터가 새 토큰을 받아 두게 한다.
+    try {
+      rooms.value = await getChatRooms();
+    } catch {
+      // 서버가 응답하지 않아도 아래에서 다시 연결을 시도한다.
+    }
+    if (!isDisposed) connectEvents();
   }, 2500);
+}
+
+/** 연결이 끊긴 동안 온 메시지를 불러와 열려 있는 대화에 채운다. */
+async function syncMissedMessages() {
+  await fetchRooms();
+  const roomId = isOpen.value ? selectedRoom.value?.id : undefined;
+  if (!roomId) return;
+  try {
+    const latest = await getChatMessages(roomId);
+    if (selectedRoom.value?.id !== roomId) return;
+    const shownIds = new Set(messages.value.map((item) => item.id));
+    const latestIds = new Set(latest.map((item) => item.id));
+    const hasMissed = latest.some((item) => !shownIds.has(item.id));
+    // 불러오는 사이에 실시간으로 도착한 메시지는 뒤에 그대로 남긴다.
+    messages.value = [...latest, ...messages.value.filter((item) => !latestIds.has(item.id))];
+    clearRoomUnread(roomId);
+    if (hasMissed) await scrollToBottom();
+  } catch {
+    // 실패하면 다음 재연결이나 대화방을 다시 열 때 불러온다.
+  }
 }
 
 async function handleChatEvent(event: MessageEvent) {
@@ -622,6 +659,7 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  isDisposed = true;
   window.removeEventListener("layover:open-chat", onOpenChat);
   window.removeEventListener("layover:open-report", onOpenReport);
   window.removeEventListener("online", reconnectEventsIfNeeded);

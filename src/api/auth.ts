@@ -53,12 +53,12 @@ export function sendPasswordResetCode(email: string): Promise<ApiResponse<null>>
   return httpPost('/api/find/password/email/send', { email })
 }
 
-export function verifyPasswordResetCode(email: string, code: string): Promise<ApiResponse<null>> {
+export function verifyPasswordResetCode(email: string, code: string): Promise<ApiResponse<{ resetToken: string } | null>> {
   return httpPost('/api/find/password/email/verify', { email, code })
 }
 
-export function resetPassword(email: string, newPassword: string): Promise<ApiResponse<null>> {
-  return httpPut('/api/find/password', { email, newPassword })
+export function resetPassword(email: string, newPassword: string, resetToken: string): Promise<ApiResponse<null>> {
+  return httpPut('/api/find/password', { email, newPassword, resetToken })
 }
 
 export function refreshAccessToken(refreshToken: string): Promise<ApiResponse<RefreshData>> {
