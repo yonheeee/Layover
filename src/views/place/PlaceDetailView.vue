@@ -79,21 +79,30 @@ const places = ref<PlacePage>({
   hasNext: false,
 });
 const loading = ref(false);
+const loadError = ref(false);
+let requestedPage = 0;
+// 조건을 빠르게 바꾸면 응답 순서가 뒤바뀔 수 있어, 마지막 요청의 결과만 반영한다.
+let latestRequestId = 0;
 let debounceTimer: any = null;
 
 async function fetchPlaces(page = 0) {
+  const requestId = ++latestRequestId;
+  requestedPage = page;
   loading.value = true;
+  loadError.value = false;
   try {
-    places.value = await getPlaces(
+    const result = await getPlaces(
       activeCategory.value || undefined,
       searchQuery.value || undefined,
       selectedDistrict.value || undefined,
       page,
     );
+    if (requestId === latestRequestId) places.value = result;
   } catch (e) {
     console.error("관광지 목록 로딩 실패:", e);
+    if (requestId === latestRequestId) loadError.value = true;
   } finally {
-    loading.value = false;
+    if (requestId === latestRequestId) loading.value = false;
   }
 }
 
@@ -296,7 +305,7 @@ onUnmounted(() => {
               <Search class="absolute left-3 top-2 text-teal-500" :size="14" />
             </div>
           </div>
-          <span class="text-xs text-gray-400 font-semibold">
+          <span v-if="!loadError" class="text-xs text-gray-400 font-semibold">
             총 <span class="text-teal-600">{{ places.totalElements }}</span
             >개의 장소
           </span>
@@ -307,6 +316,25 @@ onUnmounted(() => {
           <div
             class="w-8 h-8 rounded-full border-2 border-teal-300 border-t-teal-600 animate-spin"
           />
+        </div>
+
+        <!-- 불러오기 실패: 검색 결과가 없는 것과 구분한다 -->
+        <div
+          v-else-if="loadError"
+          role="alert"
+          class="w-full text-center py-20 bg-white rounded-2xl border border-dashed border-gray-200"
+        >
+          <p class="text-sm text-gray-500 font-medium">
+            관광지 정보를 불러오지 못했습니다.
+          </p>
+          <button
+            type="button"
+            @click="fetchPlaces(requestedPage)"
+            class="mt-4 px-4 py-2 rounded-full text-xs font-bold transition-all"
+            style="background: #3db89e; color: #ffffff"
+          >
+            다시 시도
+          </button>
         </div>
 
         <!-- 카드 그리드 -->
@@ -335,7 +363,7 @@ onUnmounted(() => {
 
         <!-- 페이지네이션 -->
         <div
-          v-if="places.totalPages > 1"
+          v-if="!loadError && places.totalPages > 1"
           class="flex items-center justify-center gap-2 mt-10"
         >
           <button

@@ -62,7 +62,10 @@ function hasPlaceCoords() {
 
 function formatHours(hours: string): string {
   if (!hours || hours === "정보 없음") return hours;
-  return hours.replace(/(\d{4})(\d{2})(\d{2})/g, "$1.$2.$3");
+  // 외부(TourAPI) 텍스트라 HTML로 넣지 않는다. 줄바꿈 태그만 살리고 나머지는 글자로 바꾼다.
+  const text =
+    new DOMParser().parseFromString(hours.replace(/<br\s*\/?>/gi, "\n"), "text/html").body.textContent ?? "";
+  return text.replace(/(\d{4})(\d{2})(\d{2})/g, "$1.$2.$3");
 }
 
 function hasValue(value?: string | null) {
@@ -292,8 +295,8 @@ function toggleLike() {
               <p class="place-detail-info-row__label">{{ item.label }}</p>
               <p
                 class="place-detail-info-row__value"
-                v-html="formatHours(item.value)"
-              />
+                style="white-space: pre-line"
+              >{{ formatHours(item.value) }}</p>
             </div>
           </div>
         </div>

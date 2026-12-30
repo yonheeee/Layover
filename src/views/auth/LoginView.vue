@@ -34,6 +34,13 @@ const showPwError = computed(() => {
   return isPwTouched.value && loginPw.value.length > 0 && !isPwValid.value;
 });
 
+const KAKAO_LOGIN_ERRORS: Record<string, string> = {
+  withdrawn: "탈퇴한 계정입니다. 로그인할 수 없습니다.",
+  email_exists: "이미 이메일로 가입된 계정입니다. 이메일과 비밀번호로 로그인해 주세요.",
+  kakao_cancelled: "카카오 로그인이 취소되었습니다.",
+  kakao_failed: "카카오 로그인에 실패했습니다. 잠시 후 다시 시도해 주세요.",
+};
+
 onMounted(async () => {
   const { accessToken, refreshToken, needsProfile } = route.query;
   const error = route.query.error;
@@ -46,8 +53,8 @@ onMounted(async () => {
       router.replace("/");
     }
   }
-  if (error === "withdrawn") {
-    loginError.value = "탈퇴한 계정입니다. 로그인할 수 없습니다.";
+  if (typeof error === "string" && error in KAKAO_LOGIN_ERRORS) {
+    loginError.value = KAKAO_LOGIN_ERRORS[error];
   }
 });
 

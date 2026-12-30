@@ -22,6 +22,8 @@ const pwEmail = ref("");
 const codeSent = ref(false);
 const code = ref("");
 const codeVerified = ref(false);
+// 인증번호를 확인한 이 화면에서만 비밀번호를 바꿀 수 있게 하는 일회용 값
+const resetToken = ref("");
 
 const newPw = ref("");
 const newPwConfirm = ref("");
@@ -93,7 +95,8 @@ const handleVerifyCode = async () => {
   isLoading.value = true;
   try {
     const res = await verifyPasswordResetCode(pwEmail.value, code.value);
-    if (res.success) {
+    if (res.success && res.data) {
+      resetToken.value = res.data.resetToken;
       codeVerified.value = true;
     } else {
       verifyCodeError.value = res.message;
@@ -112,7 +115,7 @@ const handleResetPassword = async () => {
 
   isLoading.value = true;
   try {
-    const res = await resetPassword(pwEmail.value, newPw.value);
+    const res = await resetPassword(pwEmail.value, newPw.value, resetToken.value);
     if (res.success) {
       step.value = "done";
     } else {

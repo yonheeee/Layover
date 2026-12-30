@@ -24,6 +24,9 @@ const CATEGORY_TABS = [
 
 const spots = ref<Place[]>([]);
 const loading = ref(false);
+const loadError = ref(false);
+// 탭을 빠르게 바꾸면 응답 순서가 뒤바뀔 수 있어, 마지막 요청의 결과만 반영한다.
+let latestRequestId = 0;
 const activeCategory = ref("");
 
 const scrollContainer = ref<HTMLDivElement | null>(null);
@@ -49,15 +52,20 @@ const checkScrollPosition = () => {
 };
 
 async function fetchSpots(category?: string) {
+  const requestId = ++latestRequestId;
   loading.value = true;
+  loadError.value = false;
   try {
     const result = await getPlaces(category || undefined);
-    spots.value = result.content;
+    if (requestId === latestRequestId) spots.value = result.content;
   } catch (e) {
     console.error("관광지 목록 로딩 실패:", e);
+    if (requestId === latestRequestId) loadError.value = true;
   } finally {
-    loading.value = false;
-    setTimeout(checkScrollPosition, 100);
+    if (requestId === latestRequestId) {
+      loading.value = false;
+      setTimeout(checkScrollPosition, 100);
+    }
   }
 }
 
@@ -121,6 +129,25 @@ onMounted(() => fetchSpots());
       <div
         class="w-8 h-8 rounded-full border-2 border-teal-300 border-t-teal-600 animate-spin"
       />
+    </div>
+
+    <!-- 불러오기 실패 -->
+    <div
+      v-else-if="loadError"
+      role="alert"
+      class="flex flex-col justify-center items-center h-48 gap-4"
+    >
+      <p class="text-sm text-gray-500 font-medium">
+        관광지 정보를 불러오지 못했습니다.
+      </p>
+      <button
+        type="button"
+        @click="fetchSpots(activeCategory)"
+        class="px-4 py-2 rounded-full text-xs font-bold transition-all"
+        style="background: #3db89e; color: #ffffff"
+      >
+        다시 시도
+      </button>
     </div>
 
     <!-- 카드 슬라이더 -->
